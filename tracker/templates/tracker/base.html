@@ -1,0 +1,37 @@
+{% load static %}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}Vaitive Order Reconciliation{% endblock %}</title>
+    <link rel="stylesheet" href="{% static 'tracker/app.css' %}">
+</head>
+<body>
+    <div class="ambient ambient-one"></div>
+    <div class="ambient ambient-two"></div>
+
+    <header class="site-header">
+        <a class="brand" href="{% url 'tracker:dashboard' %}">
+            <span class="brand-mark">V</span>
+            <span>
+                <strong>VAITIVE</strong>
+                <small>Order Reconciliation</small>
+            </span>
+        </a>
+
+        <div class="header-actions">
+            <span class="live-pill"><i></i> Integration monitor</span>
+            <span class="user-pill">{{ request.user.username }}</span>
+            <form method="post" action="{% url 'admin:logout' %}">
+                {% csrf_token %}
+                <button class="ghost-button" type="submit">Sign out</button>
+            </form>
+        </div>
+    </header>
+
+    <main class="page-shell">
+        {% block content %}{% endblock %}
+    </main>
+</body>
+</html>

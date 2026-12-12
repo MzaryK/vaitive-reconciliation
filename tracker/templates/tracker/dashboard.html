@@ -1,0 +1,164 @@
+{% extends "tracker/base.html" %}
+
+{% block title %}Order Fulfilment Dashboard{% endblock %}
+
+{% block content %}
+<section class="hero">
+    <div>
+        <p class="eyebrow">Order fulfilment command centre</p>
+        <h1>Every order, from sync to invoice.</h1>
+        <p class="hero-copy">
+            Track processing speed, invoice coverage and product-level shortfalls
+            across FIGJAM, Flowgear and Sage.
+        </p>
+    </div>
+    <div class="as-of">
+        <span>Data as at</span>
+        <strong>{{ report.as_of|date:"d M Y" }}</strong>
+    </div>
+</section>
+
+<form class="filter-bar" method="get">
+    <label>
+        <span>From</span>
+        <input type="date" name="start_date" value="{{ start_date|date:'Y-m-d' }}">
+    </label>
+    <label>
+        <span>To</span>
+        <input type="date" name="end_date" value="{{ end_date|date:'Y-m-d' }}">
+    </label>
+    <label class="search-field">
+        <span>Search order, invoice or customer</span>
+        <input type="search" name="search" value="{{ search }}" placeholder="VPC_Z_ORD_419">
+    </label>
+    <label>
+        <span>Stage</span>
+        <select name="stage">
+            <option value="">All stages</option>
+            {% for value, label in stage_choices %}
+                <option value="{{ value }}" {% if selected_stage == value %}selected{% endif %}>{{ label }}</option>
+            {% endfor %}
+        </select>
+    </label>
+    <button class="primary-button" type="submit">Apply filters</button>
+</form>
+
+<section class="kpi-grid">
+    <article class="kpi-card">
+        <span>Orders received</span>
+        <strong>{{ report.orders_received }}</strong>
+        <small>{{ start_date|date:"d M" }} - {{ end_date|date:"d M" }}</small>
+    </article>
+    <article class="kpi-card blue">
+        <span>Invoiced</span>
+        <strong>{{ report.invoiced_count }}</strong>
+        <small>At least one invoice</small>
+    </article>
+    <article class="kpi-card violet">
+        <span>Average lead time</span>
+        <strong>{{ report.average_lead_days }} <em>days</em></strong>
+        <small>Sync to first invoice</small>
+    </article>
+    <article class="kpi-card green">
+        <span>Products supplied in full</span>
+        <strong>{{ report.products_supplied_in_full }}</strong>
+        <small>Net supply met ordered quantity</small>
+    </article>
+    <article class="kpi-card amber">
+        <span>Products part supplied</span>
+        <strong>{{ report.products_part_supplied }}</strong>
+        <small>Some, but not all, supplied</small>
+    </article>
+    <article class="kpi-card red">
+        <span>Products not supplied</span>
+        <strong>{{ report.products_not_supplied }}</strong>
+        <small>Includes fully credited-back lines</small>
+    </article>
+</section>
+
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <p class="eyebrow">Processed orders</p>
+            <h2>Invoiced orders</h2>
+        </div>
+        <span class="count-pill">{{ report.invoiced_count }} orders</span>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>FIGJAM ID</th>
+                    <th>Synced</th>
+                    <th>First invoice</th>
+                    <th>Processed</th>
+                    <th>Customer</th>
+                    <th>Lead</th>
+                    <th>Products in full</th>
+                    <th>Products not supplied</th>
+                    <th>Part supplied</th>
+                    <th>Order outcome</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in report.invoiced_rows %}
+                    <tr onclick="window.location='{% url 'tracker:order_detail' row.order.figjam_id %}'">
+                        <td><a href="{% url 'tracker:order_detail' row.order.figjam_id %}">{{ row.order.figjam_id }}</a></td>
+                        <td>{{ row.order.synced_at|date:"d M" }}</td>
+                        <td>{{ row.first_invoice.invoice_number }}</td>
+                        <td>{{ row.first_invoice.processed_at|date:"d M" }}</td>
+                        <td class="customer-cell">{{ row.order.customer.name }}</td>
+                        <td>{{ row.lead_days }}d</td>
+                        <td><strong class="positive-number">{{ row.fully_supplied_count }}</strong></td>
+                        <td><strong class="negative-number">{{ row.not_supplied_count|add:row.credited_back_count }}</strong></td>
+                        <td><strong class="warning-number">{{ row.part_supplied_count }}</strong></td>
+                        <td>
+                            <span class="status {{ row.fulfilment }}">{{ row.fulfilment_label }}</span>
+                        </td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="10" class="empty-state">No invoiced orders match these filters.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="panel danger-panel">
+    <div class="panel-heading">
+        <div>
+            <p class="eyebrow red-text">Attention queue</p>
+            <h2>Orders awaiting invoice</h2>
+        </div>
+        <span class="count-pill danger">{{ report.awaiting_count }} waiting</span>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>FIGJAM ID</th>
+                    <th>Synced</th>
+                    <th>Customer</th>
+                    <th>Stage</th>
+                    <th>Waiting</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in report.awaiting_rows %}
+                    <tr onclick="window.location='{% url 'tracker:order_detail' row.order.figjam_id %}'">
+                        <td><a href="{% url 'tracker:order_detail' row.order.figjam_id %}">{{ row.order.figjam_id }}</a></td>
+                        <td>{{ row.order.synced_at|date:"d M" }}</td>
+                        <td class="customer-cell">{{ row.order.customer.name }}</td>
+                        <td><span class="stage {{ row.order.stage }}">{{ row.order.get_stage_display }}</span></td>
+                        <td><strong class="waiting {% if row.waiting_days >= 3 %}critical{% endif %}">{{ row.waiting_days }} day{{ row.waiting_days|pluralize }}</strong></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="5" class="empty-state">No orders are awaiting an invoice.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+{% endblock %}

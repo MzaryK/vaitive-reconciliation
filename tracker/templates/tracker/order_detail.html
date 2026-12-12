@@ -1,0 +1,72 @@
+{% extends "tracker/base.html" %}
+
+{% block title %}{{ result.order.figjam_id }}{% endblock %}
+
+{% block content %}
+<a class="back-link" href="{% url 'tracker:dashboard' %}">← Back to dashboard</a>
+
+<section class="detail-hero">
+    <div>
+        <p class="eyebrow">Order drill-down</p>
+        <h1>{{ result.order.figjam_id }}</h1>
+        <p>{{ result.order.customer.name }}</p>
+    </div>
+    <span class="status large {{ result.fulfilment }}">{{ result.fulfilment_label }}</span>
+</section>
+
+<section class="detail-grid">
+    <article><span>Synced</span><strong>{{ result.order.synced_at|date:"d M Y, H:i" }}</strong></article>
+    <article><span>Stage</span><strong>{{ result.order.get_stage_display }}</strong></article>
+    <article><span>First invoice</span><strong>{{ result.first_invoice.invoice_number|default:"Not yet invoiced" }}</strong></article>
+    <article><span>Lead time</span><strong>{% if result.lead_days is not None %}{{ result.lead_days }} days{% else %}Waiting {{ result.waiting_days }} days{% endif %}</strong></article>
+</section>
+
+<section class="panel">
+    <div class="panel-heading">
+        <div>
+            <p class="eyebrow">Product reconciliation</p>
+            <h2>Ordered versus net supplied</h2>
+        </div>
+        <span class="count-pill">{{ result.line_results|length }} products</span>
+    </div>
+
+    <div class="table-wrap">
+        <table>
+            <thead>
+                <tr>
+                    <th>Code</th>
+                    <th>Product</th>
+                    <th>Ordered</th>
+                    <th>Invoiced</th>
+                    <th>Credited</th>
+                    <th>Net supplied</th>
+                    <th>Outcome</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for line in result.line_results %}
+                    <tr>
+                        <td class="mono">{{ line.code }}</td>
+                        <td class="customer-cell">{{ line.product }}</td>
+                        <td>{{ line.ordered|floatformat:"-3" }}</td>
+                        <td>{{ line.invoiced|floatformat:"-3" }}</td>
+                        <td>{{ line.credited|floatformat:"-3" }}</td>
+                        <td><strong>{{ line.supplied|floatformat:"-3" }}</strong></td>
+                        <td><span class="status {{ line.outcome }}">{{ line.outcome_label }}</span></td>
+                    </tr>
+                {% empty %}
+                    <tr><td colspan="7" class="empty-state">No product lines have been received for this order.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</section>
+
+<section class="definition-panel">
+    <h2>How reconciliation works</h2>
+    <p><strong>Fully supplied:</strong> net invoiced quantity is at least the ordered quantity.</p>
+    <p><strong>Part supplied:</strong> some, but not all, of the ordered quantity was supplied.</p>
+    <p><strong>Not supplied:</strong> none of the ordered quantity was invoiced.</p>
+    <p><strong>Credited back:</strong> the item was invoiced and later credited, leaving no net supply.</p>
+</section>
+{% endblock %}
